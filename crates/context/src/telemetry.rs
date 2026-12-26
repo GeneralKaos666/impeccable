@@ -231,14 +231,23 @@ pub fn record_choice(env: &Env, on: bool, overwrite: bool) -> Result<Recorded, R
     })
 }
 
+/// Bionic's `faccessat` rejects any nonzero flag with EINVAL (Android has no
+/// setuid programs, so `AT_EACCESS` is unnecessary there). Other Unix systems
+/// keep `AT_EACCESS` so effective uid/gid and EROFS are checked.
+#[cfg(all(unix, target_os = "android"))]
+const ACCESS_FLAGS: libc::c_int = 0;
+#[cfg(all(unix, not(target_os = "android")))]
+const ACCESS_FLAGS: libc::c_int = libc::AT_EACCESS;
+
 /// Whether `path` can be accessed with `mode` without writing anything.
 #[cfg(unix)]
 fn unix_access(path: &std::path::Path, mode: libc::c_int) -> bool {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
     let Ok(c_path) = CString::new(path.as_os_str().as_bytes()) else { return false };
-    // SAFETY: c_path is NUL-terminated; AT_EACCESS checks effective uid/gid and EROFS.
-    unsafe { libc::faccessat(libc::AT_FDCWD, c_path.as_ptr(), mode, libc::AT_EACCESS) == 0 }
+    // SAFETY: c_path is NUL-terminated; ACCESS_FLAGS is 0 on Android (Bionic
+    // rejects flags) and AT_EACCESS elsewhere.
+    unsafe { libc::faccessat(libc::AT_FDCWD, c_path.as_ptr(), mode, ACCESS_FLAGS) == 0 }
 }
 
 /// Whether `dir` is an existing writable directory or can be created under a
@@ -1075,6 +1084,15 @@ mod tests {
     fn header_ok(h: &str) -> bool {
         let re = regex::Regex::new(r"^impeccable/[0-9A-Za-z.+-]{1,32}( [a-z]{1,16})?$").unwrap();
         re.is_match(h)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_access_accepts_platform_flags_and_reports_missing_paths() {
+        let dir = temp_dir("unix-access");
+        assert!(unix_access(std::path::Path::new(&dir), libc::R_OK | libc::X_OK));
+        let missing = format!("{dir}/missing");
+        assert!(!unix_access(std::path::Path::new(&missing), libc::F_OK));
     }
 
     #[test]

@@ -23,6 +23,9 @@ build/
 
 # Cargo (the Rust workspace; Cargo.lock IS tracked, it pins the engine build)
 /target/
+# Fork-only Termux build outputs and packaging staging
+/out/
+/work/
 
 # OS files
 .DS_Store

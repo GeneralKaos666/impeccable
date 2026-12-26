@@ -40,6 +40,7 @@ export const SUITES = {
       /^README(\.npm)?\.md$/,
       /^vscode\//,
       /^\.github\/workflows\/release-engine\.yml$/,
+      /^\.github\/workflows\/termux-release\.yml$/,
       /^cli\/bin\//,
     ],
     commands: [
@@ -111,6 +112,7 @@ export const SUITES = {
           'tests/lib/dev-keys.test.mjs',
           'tests/skill-behavior-harness.test.mjs',
           'tests/readme-gitignore.test.mjs',
+          'tests/termux-release.test.mjs',
           'tests/test-suites.test.mjs',
         ],
       },
